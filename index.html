@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Prague · Cursor · Vibe Coding</title>
+  <meta name="description" content="A late-night zine for the Cursor hackathon in Prague — a city, an editor, a community, and a map of where to eat between commits.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+  <meta property="og:title" content="Prague · Cursor · Vibe Coding">
+  <meta property="og:description" content="we built this between dinners. a city-zine for the Cursor hackathon, with a dinner map.">
+  <meta property="og:image" content="/hero.jpg">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="/hero.jpg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
+  <style>
+    :root {
+      --bg0: #0e0a14;
+      --bg1: #181122;
+      --bg2: #21182f;
+      --ink0: #f4ecd8;
+      --ink1: #d2cabb;
+      --ink-mute: #8d8680;
+      --line: #312c31;
+      --line-strong: #534e4f;
+      --accent: #e8b04b;
+      --accent-soft: #654c2a;
+      --glow: #e8b04b66;
+      --display: 'Fraunces', Georgia, serif;
+      --body: 'Inter', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg0); color: var(--ink0);
+      font-family: var(--body);
+      font-size: clamp(16px, 0.5vw + 14px, 18px); line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; }
+    img { display: block; max-width: 100%; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 32px); }
+    .narrow { max-width: 720px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 32px); }
+
+    /* film grain overlay */
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/></svg>");
+      opacity: .035; mix-blend-mode: overlay;
+    }
+
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      padding: 18px clamp(20px, 4vw, 32px);
+      display: flex; justify-content: space-between; align-items: center;
+      background: linear-gradient(to bottom, rgba(14,10,20,.7), transparent);
+      backdrop-filter: blur(6px);
+    }
+    nav .brand { font-family: var(--display); font-weight: 600; font-style: italic; color: var(--ink0); text-decoration: none; font-size: 18px; letter-spacing: -0.01em; }
+    nav .brand .mark { color: var(--accent); font-style: normal; padding-right: 4px; }
+    nav .chapter-tracker { font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-mute); }
+    @media (max-width: 600px) { nav .chapter-tracker { display: none; } }
+
+    /* HERO */
+    .hero {
+      position: relative; min-height: 100vh; display: flex; align-items: flex-end;
+      padding: 0 0 clamp(48px, 8vw, 96px); overflow: hidden;
+    }
+    .hero-bg { position: absolute; inset: 0; z-index: 0; }
+    .hero-bg img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.9) contrast(1.05); }
+    .hero-bg::after {
+      content: ""; position: absolute; inset: 0;
+      background:
+        radial-gradient(120% 60% at 60% 40%, transparent 0%, rgba(14,10,20,.4) 60%, var(--bg0) 100%),
+        linear-gradient(to bottom, rgba(14,10,20,.55) 0%, transparent 35%, transparent 50%, var(--bg0) 100%);
+    }
+    .hero-content { position: relative; z-index: 2; padding: 0 clamp(20px, 4vw, 32px); max-width: 1000px; }
+    .hero h1 {
+      font-family: var(--display);
+      font-size: clamp(46px, 8.4vw, 108px); line-height: 0.98; letter-spacing: -0.035em;
+      font-weight: 400; font-style: italic;
+      margin-top: 22px; color: var(--ink0);
+    }
+    .hero h1 em { font-style: normal; color: var(--accent); font-weight: 600; }
+    .hero .lede { color: var(--ink1); margin-top: 28px; font-size: clamp(17px, 1vw + 12px, 21px); max-width: 56ch; }
+
+    .kicker {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--ink0);
+      padding: 9px 16px;
+      border: 1px solid var(--accent-soft); border-radius: 999px;
+      background: rgba(14,10,20,.45); backdrop-filter: blur(4px);
+    }
+    .kicker .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--glow); }
+
+    .hero-ctas { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 36px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      min-height: 50px; padding: 0 22px;
+      border-radius: 999px; font-weight: 500; font-size: 14px;
+      text-decoration: none; transition: transform .2s ease, background .2s ease;
+      font-family: var(--mono); letter-spacing: 0.06em; text-transform: lowercase;
+    }
+    .btn-primary { background: var(--accent); color: var(--bg0); }
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-ghost { border: 1px solid var(--line-strong); color: var(--ink0); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn .arrow { transition: transform .2s ease; }
+    .btn:hover .arrow { transform: translateX(3px); }
+
+    /* SECTION SCAFFOLD */
+    section.chapter { padding: clamp(80px, 12vw, 160px) 0; position: relative; z-index: 2; }
+    .eyebrow {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 18px; display: inline-block;
+    }
+    h2 {
+      font-family: var(--display); font-weight: 400; font-style: italic;
+      font-size: clamp(32px, 5vw, 56px); line-height: 1.05; letter-spacing: -0.025em;
+      color: var(--ink0); margin: 0;
+    }
+    h2 em { font-style: normal; font-weight: 600; color: var(--accent); }
+    h3 {
+      font-family: var(--display); font-weight: 600;
+      font-size: clamp(20px, 2vw, 26px); line-height: 1.2; letter-spacing: -0.015em;
+      color: var(--ink0); margin: 0;
+    }
+    .chapter p { color: var(--ink1); margin-top: 22px; max-width: 60ch; }
+
+    .lead-drop p:first-of-type::first-letter {
+      font-family: var(--display); font-size: 4.4em; line-height: 0.85;
+      float: left; padding: 6px 14px 0 0; color: var(--accent); font-style: italic; font-weight: 400;
+    }
+
+    /* THREE PILLARS */
+    .pillars {
+      display: grid; gap: 28px; margin-top: 56px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 720px) { .pillars { grid-template-columns: repeat(3, 1fr); gap: 32px; } }
+    .pillar {
+      border-top: 1px solid var(--line);
+      padding: 28px 0 0 0;
+      position: relative;
+    }
+    .pillar::before {
+      content: "✦"; position: absolute; top: -10px; left: 0;
+      color: var(--accent); background: var(--bg0); padding-right: 8px; font-size: 13px;
+    }
+    .pillar h3 { margin-bottom: 14px; }
+    .pillar p { margin: 0; color: var(--ink1); }
+    .pillar .tag { font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-mute); margin-bottom: 8px; display: block; }
+
+    /* MANIFESTO */
+    .manifesto {
+      background: linear-gradient(to bottom, var(--bg0), var(--bg1));
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    }
+    .manifesto blockquote {
+      font-family: var(--display); font-style: italic; font-weight: 400;
+      font-size: clamp(24px, 3.6vw, 40px); line-height: 1.25; letter-spacing: -0.015em;
+      max-width: 28ch; color: var(--ink0);
+    }
+    .manifesto blockquote + blockquote { margin-top: 28px; }
+    .manifesto blockquote em { color: var(--accent); font-style: normal; }
+    .manifesto .lines blockquote::before { content: "—"; color: var(--accent); padding-right: 14px; font-style: normal; font-family: var(--mono); }
+
+    /* MAP */
+    .mapwrap {
+      margin-top: 48px;
+      border: 1px solid var(--line-strong); border-radius: 16px; overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(232,176,75,.06) inset;
+      position: relative;
+      background: #161015;
+    }
+    #map {
+      height: clamp(420px, 70vh, 720px);
+      width: 100%;
+      background: #1a1320;
+    }
+    /* Tone down OSM tiles to match the palette */
+    .leaflet-tile-pane { filter: saturate(.5) hue-rotate(-15deg) brightness(.6) contrast(1.1); }
+    .leaflet-control-attribution {
+      background: rgba(14,10,20,.7) !important;
+      color: var(--ink-mute) !important;
+      font-family: var(--mono); font-size: 10px; padding: 4px 8px;
+    }
+    .leaflet-control-attribution a { color: var(--accent) !important; }
+    .leaflet-control-zoom a {
+      background: rgba(14,10,20,.85) !important;
+      color: var(--ink0) !important;
+      border: 1px solid var(--line-strong) !important;
+      font-family: var(--mono);
+    }
+    .leaflet-control-zoom a:hover { background: var(--accent) !important; color: var(--bg0) !important; }
+
+    .pin {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--accent); border: 2px solid var(--bg0);
+      box-shadow: 0 0 0 4px rgba(232,176,75,.18), 0 4px 14px rgba(0,0,0,.5);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-size: 10px; font-weight: 600;
+      color: var(--bg0);
+    }
+    .pin.pulse::after {
+      content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px;
+      transform: translate(-50%,-50%); border-radius: 50%;
+      border: 2px solid var(--accent); opacity: .8;
+      animation: pulse 2s infinite ease-out;
+    }
+    @keyframes pulse { 0%{transform:translate(-50%,-50%) scale(1);opacity:.8} 100%{transform:translate(-50%,-50%) scale(2.6);opacity:0} }
+
+    .leaflet-popup-content-wrapper {
+      background: rgba(14,10,20,.95) !important;
+      color: var(--ink0) !important;
+      border: 1px solid var(--accent-soft);
+      border-radius: 12px !important;
+      box-shadow: 0 14px 40px rgba(0,0,0,.6) !important;
+      font-family: var(--body);
+    }
+    .leaflet-popup-tip { background: var(--accent-soft) !important; }
+    .leaflet-popup-close-button { color: var(--ink-mute) !important; }
+    .popup .name { font-family: var(--display); font-weight: 600; font-size: 17px; color: var(--ink0); letter-spacing: -0.015em; }
+    .popup .name em { color: var(--accent); font-style: normal; }
+    .popup .meta { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-mute); margin: 6px 0 8px; }
+    .popup .vibe { color: var(--ink1); font-size: 13px; line-height: 1.5; margin: 0 0 10px; }
+    .popup .links a { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); padding-bottom: 1px; }
+    .popup .links a:hover { color: var(--ink0); border-color: var(--ink0); }
+
+    /* PIN LIST */
+    .pin-list {
+      display: grid; gap: 0;
+      grid-template-columns: 1fr;
+      margin-top: 36px;
+      border-top: 1px solid var(--line);
+    }
+    @media (min-width: 720px) { .pin-list { grid-template-columns: repeat(2, 1fr); } }
+    .pin-card {
+      padding: 24px 4px 24px 4px;
+      border-bottom: 1px solid var(--line);
+      display: flex; gap: 18px; align-items: flex-start;
+      cursor: pointer;
+      transition: background .2s ease, padding .2s ease;
+    }
+    .pin-card:hover { background: rgba(232,176,75,.04); padding-left: 12px; }
+    @media (min-width: 720px) {
+      .pin-card:nth-child(odd) { border-right: 1px solid var(--line); padding-right: 24px; }
+      .pin-card:nth-child(even) { padding-left: 24px; }
+      .pin-card:nth-child(odd):hover { padding-left: 12px; padding-right: 24px; }
+      .pin-card:nth-child(even):hover { padding-left: 32px; }
+    }
+    .pin-card .num {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em;
+      color: var(--accent); padding-top: 4px; min-width: 28px;
+    }
+    .pin-card .body { flex: 1; }
+    .pin-card h3 { font-size: 19px; font-weight: 600; font-family: var(--display); }
+    .pin-card .meta { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-mute); margin: 6px 0 10px; }
+    .pin-card p { color: var(--ink1); font-size: 14px; line-height: 1.55; margin: 0; }
+
+    /* HACKATHON NOTE */
+    .placeholder-card {
+      margin-top: 32px;
+      padding: 28px;
+      border: 1px dashed var(--line-strong); border-radius: 14px;
+      background: rgba(232,176,75,.04);
+    }
+    .placeholder-card .tag {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 10px; display: block;
+    }
+    .placeholder-card p { color: var(--ink1); font-size: 14px; margin: 0; }
+
+    /* CTA BAND */
+    .cta-band {
+      padding: clamp(80px, 12vw, 140px) 0;
+      text-align: center;
+      background:
+        radial-gradient(60% 80% at 50% 50%, rgba(232,176,75,.10) 0%, transparent 60%),
+        var(--bg0);
+      border-top: 1px solid var(--line);
+    }
+    .cta-band h2 { font-style: italic; font-size: clamp(36px, 6vw, 64px); }
+    .cta-band h2 em { font-style: normal; }
+    .cta-band p { color: var(--ink1); margin: 24px auto 0; max-width: 50ch; }
+    .cta-band .stack {
+      display: inline-flex; flex-direction: column; gap: 6px;
+      margin-top: 36px; font-family: var(--mono); font-size: 13px;
+      color: var(--ink-mute); letter-spacing: 0.06em;
+    }
+    .cta-band .stack span { display: block; }
+    .cta-band .stack .now { color: var(--accent); }
+
+    footer {
+      border-top: 1px solid var(--line); padding: 40px 0 64px;
+      font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em;
+      color: var(--ink-mute);
+    }
+    footer .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; }
+    footer .row a { color: var(--ink-mute); text-decoration: none; }
+    footer .row a:hover { color: var(--accent); }
+
+    /* reveal */
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal { opacity: 0; transform: translateY(20px); transition: opacity .9s ease, transform .9s ease; }
+      .reveal.visible { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="#" class="brand"><span class="mark">✦</span>prague / cursor / vibe</a>
+  <span class="chapter-tracker" id="chapterTracker">01 · cold open</span>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg"><img src="hero.jpg" alt="Prague old town at night, baroque rooftops and golden window light"></div>
+  <div class="hero-content">
+    <span class="kicker"><span class="dot"></span>PRAGUE · CURSOR · VIBE CODING</span>
+    <h1>we built this <em>between dinners</em>.</h1>
+    <p class="lede">a late-night zine for the Cursor hackathon in Prague — a city, an editor, a community, and a map of where to eat between commits.</p>
+    <div class="hero-ctas">
+      <a class="btn btn-primary" href="#map">open the dinner map <span class="arrow">→</span></a>
+      <a class="btn btn-ghost" href="#community">join the community</a>
+    </div>
+  </div>
+</section>
+
+<!-- CH 01 -->
+<section class="chapter reveal" id="story">
+  <div class="narrow">
+    <span class="eyebrow">01 — cold open</span>
+    <h2>a hackathon, a city, <em>a tab full of localhost</em></h2>
+    <div class="lead-drop">
+      <p>somewhere between the Vltava and a half-finished feature branch, a few hundred people opened their laptops in Prague and started building. the city is older than every framework. the editor blinks. the goulash arrives.</p>
+      <p>this page is for them — the cursor hackathon crowd, the prague vibe-coding crew, anyone who's ever stepped out of a venue at 11pm wondering where to eat with a teammate. it is a love letter and a map. mostly a map.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CH 02: PILLARS -->
+<section class="chapter reveal" style="padding-top: 0;">
+  <div class="wrap">
+    <span class="eyebrow">02 — what this site is</span>
+    <h2>three threads, <em>one weekend</em></h2>
+    <div class="pillars">
+      <div class="pillar">
+        <span class="tag">city</span>
+        <h3>Prague</h3>
+        <p>the city as IDE — cobblestones, trams, the smell of svíčková at 11pm. Charles Bridge as a status bar. the spires keep score.</p>
+      </div>
+      <div class="pillar">
+        <span class="tag">editor</span>
+        <h3>Cursor</h3>
+        <p>the editor we're all squinting at. autocomplete the demo, agent the boring part, tab-tab-tab through the spec. ship the green build.</p>
+      </div>
+      <div class="pillar">
+        <span class="tag">practice</span>
+        <h3>Vibe coding</h3>
+        <p>writing intent, not syntax. shipping by feel. trusting the model, then trusting the taste-check that follows. flow over framework.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CH 03: MANIFESTO -->
+<section class="chapter manifesto reveal">
+  <div class="narrow">
+    <span class="eyebrow">03 — vibe coding, prague edition</span>
+    <h2>what we mean <em>when we say vibe</em></h2>
+    <div class="lines" style="margin-top: 48px;">
+      <blockquote>you describe. the model drafts. you taste. you <em>nudge</em>.</blockquote>
+      <blockquote>the loop is short. the cursor blinks. the city outside is older than every framework you know.</blockquote>
+      <blockquote>we are not anti-craft. we are <em>pro-flow</em>.</blockquote>
+    </div>
+  </div>
+</section>
+
+<!-- CH 04: DINNER MAP — the centerpiece -->
+<section class="chapter reveal" id="map">
+  <div class="wrap">
+    <span class="eyebrow">04 — dinner map</span>
+    <h2>where to eat <em>when the build is green</em></h2>
+    <p style="max-width: 60ch;">eight verified prague spots, scattered from old town to karlín to smíchov. each one is a real place with a real address — open the pins for vibe, neighborhood, and a maps link. click a card to fly to it.</p>
+
+    <div class="mapwrap">
+      <div id="map" role="region" aria-label="Interactive map of Prague dinner spots"></div>
+    </div>
+
+    <div class="pin-list" id="pinList"></div>
+  </div>
+</section>
+
+<!-- CH 05: HACKATHON LOGISTICS (placeholder, honest) -->
+<section class="chapter reveal" id="hackathon">
+  <div class="narrow">
+    <span class="eyebrow">05 — the hackathon</span>
+    <h2>what's actually <em>happening</em></h2>
+    <p>the Cursor hackathon brought builders to Prague this weekend. specific venue, schedule, and sponsor details aren't pinned in here yet — we'd rather leave a gap than print something wrong.</p>
+    <div class="placeholder-card">
+      <span class="tag">tell genie</span>
+      <p>send the official hackathon name, venue, dates, and any sponsor details and we'll wire them into this section in the next pass. same for the discord / luma / telegram links — drop them in the followup and they'll land in the community block below.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CH 06: COMMUNITY -->
+<section class="chapter reveal" id="community">
+  <div class="narrow">
+    <span class="eyebrow">06 — the community</span>
+    <h2>vibe coders <em>of prague</em></h2>
+    <p>there's a quiet but growing crew of builders here who treat the editor like a stage. cafés as standups, late-night demo days, group rides home on the night tram. if you're in town and that resonates, find us.</p>
+    <div class="placeholder-card">
+      <span class="tag">links coming</span>
+      <p>community channels (discord / luma / telegram) and the next meetup date will live here once confirmed — drop them to genie and they'll appear on the page.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CTA BAND -->
+<section class="cta-band reveal">
+  <div class="narrow">
+    <h2>ship something <em>tonight.</em></h2>
+    <p>open cursor. open the map. order the goulash. push to main.</p>
+    <div class="stack">
+      <span class="now">▍ cursor is blinking</span>
+      <span>localhost:3000 is waiting</span>
+      <span>the city is open until late</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <div>made for <a href="https://jellyjelly.com/watch/01KREGBM71XYQ8SZHQ1HCBWQPP">@georgy</a> · prague · 2026</div>
+    <div><a href="https://www.openstreetmap.org/copyright">map: openstreetmap</a> · <a href="#map">dinner map</a> · <a href="#community">community</a></div>
+  </div>
+</footer>
+
+<a href="https://jelly-claw.com" target="_blank" rel="noopener" style="position:fixed;bottom:14px;right:14px;display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 8px;background:rgba(19,19,19,.8);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:999px;color:#6e6a62;font:11px/1 'Inter',sans-serif;letter-spacing:.16em;text-decoration:none;text-transform:uppercase;z-index:9999">
+  <img src="/favicon.svg" width="20" height="20" alt=""><span>genie</span>
+</a>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  const spots = [
+    { n:1, name:"Lokál Dlouhá",          neighborhood:"Staré Město", vibe:"classic czech beer hall. tankové pilsner, perfect svíčková, paper tablecloths, fast service. the platonic dinner.", lat:50.0906955, lng:14.4257576, addr:"Dlouhá 33, Staré Město" },
+    { n:2, name:"Eska",                  neighborhood:"Karlín",       vibe:"bakery by day, modernist czech kitchen by night. open kitchen, hearty plates, the cool karlín crowd. michelin bib.", lat:50.0913622, lng:14.4543740, addr:"Pernerova 49, Karlín" },
+    { n:3, name:"Café Savoy",            neighborhood:"Malá Strana",  vibe:"belle époque ceilings, golden lights, all-day menu. veal schnitzel and a glass of something good. dress halfway up.", lat:50.0809258, lng:14.4072158, addr:"Vítězná 124/5" },
+    { n:4, name:"Sansho",                neighborhood:"Petrská čtvrť",vibe:"paul day's asian-leaning canteen. nose-to-tail, sharing plates, loud and warm. book ahead.", lat:50.0917610, lng:14.4349661, addr:"Petrská 25" },
+    { n:5, name:"Vínograf",              neighborhood:"Nové Město",   vibe:"natural wine bar with proper small plates. czech and moravian bottles, no pretense. good post-hack debrief spot.", lat:50.0855675, lng:14.4318567, addr:"Senovážné nám. 23" },
+    { n:6, name:"Kantýna",               neighborhood:"Nové Město",   vibe:"butcher-shop cafeteria from the ambiente group. you point, they grill, you sit at a marble counter and eat steak with a beer.", lat:50.0833836, lng:14.4287566, addr:"Politických vězňů 5" },
+    { n:7, name:"Manifesto Market Anděl",neighborhood:"Smíchov",      vibe:"food hall with everything from ramen to neapolitan pizza to natural wine. late hours, good for a divided team.", lat:50.0693489, lng:14.4041324, addr:"Ostrovského 34, Smíchov" },
+    { n:8, name:"Kuchyň",                neighborhood:"Hradčany",     vibe:"open kitchen on castle hill — lift the lids on the pots and choose. czech home cooking with a view over the city.", lat:50.0893446, lng:14.3978684, addr:"Hradčanské nám. 1" }
+  ];
+
+  const map = L.map('map', { zoomControl: true, scrollWheelZoom: false }).setView([50.0850, 14.4220], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© OpenStreetMap contributors'
+  }).addTo(map);
+
+  const markers = [];
+  const pinList = document.getElementById('pinList');
+
+  spots.forEach(s => {
+    const icon = L.divIcon({
+      className: 'pin-wrap',
+      html: `<div style="position:relative;width:22px;height:22px;"><div class="pin pulse">${s.n}</div></div>`,
+      iconSize: [22,22], iconAnchor: [11,11]
+    });
+    const m = L.marker([s.lat, s.lng], { icon, title: s.name }).addTo(map);
+    const popup = `
+      <div class="popup">
+        <div class="name"><em>0${s.n}</em> · ${s.name}</div>
+        <div class="meta">${s.neighborhood} · ${s.addr}</div>
+        <p class="vibe">${s.vibe}</p>
+        <div class="links">
+          <a href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}" target="_blank" rel="noopener">open in maps →</a>
+        </div>
+      </div>`;
+    m.bindPopup(popup, { closeButton: true, maxWidth: 320 });
+    markers.push(m);
+
+    const card = document.createElement('div');
+    card.className = 'pin-card';
+    card.innerHTML = `
+      <span class="num">0${s.n}</span>
+      <div class="body">
+        <h3>${s.name}</h3>
+        <div class="meta">${s.neighborhood} · ${s.addr}</div>
+        <p>${s.vibe}</p>
+      </div>`;
+    card.addEventListener('click', () => {
+      map.flyTo([s.lat, s.lng], 16, { duration: 0.9 });
+      m.openPopup();
+      document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    pinList.appendChild(card);
+  });
+
+  // enable scroll wheel only when map has been clicked once
+  document.getElementById('map').addEventListener('click', () => map.scrollWheelZoom.enable());
+
+  // reveal on scroll
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.08 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  // chapter tracker
+  const chapters = [
+    { id: 'story', label: '01 · cold open' },
+    { id: 'map', label: '04 · dinner map' },
+    { id: 'hackathon', label: '05 · hackathon' },
+    { id: 'community', label: '06 · community' }
+  ];
+  const tracker = document.getElementById('chapterTracker');
+  const tio = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const found = chapters.find(c => c.id === e.target.id);
+        if (found) tracker.textContent = found.label;
+      }
+    });
+  }, { threshold: 0.4 });
+  chapters.forEach(c => { const el = document.getElementById(c.id); if (el) tio.observe(el); });
+</script>
+
+</body>
+</html>
